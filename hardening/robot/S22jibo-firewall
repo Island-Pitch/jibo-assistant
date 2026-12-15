@@ -1,0 +1,52 @@
+#!/bin/sh
+# Jibo private firewall. Runs after the stock S21firewall (which does nothing in int-developer mode).
+#   In:  SSH (22) from the box only. Out: nothing new, except DHCP. IPv6: loopback only.
+#   Everything Jibo serves (ROM 8160, ASR 8088, TTS 8089, DevTools 9222, ...) stays reachable on loopback only.
+# Usage: start | stop | status | try (apply now, auto-revert in 120 s unless "confirm") | confirm
+CONF=${JIBO_FW_CONF:-/var/etc/jibo-firewall.conf}
+MARK=/tmp/jibo-firewall.confirmed
+# shellcheck source=/dev/null
+[ -f "$CONF" ] && . "$CONF"
+
+open_all() {
+    for t in iptables ip6tables; do
+        $t -P INPUT ACCEPT; $t -P OUTPUT ACCEPT; $t -P FORWARD ACCEPT
+        $t -F; $t -X; $t -N DYNAMIC_ACCESS   # system-manager expects this chain to exist
+    done
+}
+
+lock() {
+    open_all
+    for t in iptables ip6tables; do
+        $t -A INPUT -i lo -j ACCEPT
+        $t -A OUTPUT -o lo -j ACCEPT
+    done
+    iptables -A INPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+    iptables -A OUTPUT -m state --state ESTABLISHED,RELATED -j ACCEPT
+    if [ -n "$BOX_IP" ]; then
+        iptables -A INPUT -p tcp -s "$BOX_IP" --dport 22 -j ACCEPT
+    else
+        echo "jibo-firewall: BOX_IP not set in $CONF; allowing SSH from any LAN host" >&2
+        iptables -A INPUT -p tcp --dport 22 -j ACCEPT
+    fi
+    # DHCP lease renewals (udhcpc's first DISCOVER uses a raw socket and isn't affected)
+    iptables -A OUTPUT -p udp --sport 68 --dport 67 -j ACCEPT
+    iptables -A INPUT -p udp --sport 67 --dport 68 -j ACCEPT
+    for t in iptables ip6tables; do
+        $t -P INPUT DROP; $t -P OUTPUT DROP; $t -P FORWARD DROP
+    done
+}
+
+case "$1" in
+    start)   printf "Private firewall: "; lock && echo "LOCKED (ssh from ${BOX_IP:-any})" ;;
+    stop)    printf "Private firewall: "; open_all && echo "OPEN" ;;
+    status)  iptables -S; ip6tables -S ;;
+    try)
+        rm -f "$MARK"
+        lock && echo "Locked. Run '$0 confirm' from a NEW ssh session within 120 s or it reverts."
+        ( trap '' HUP; sleep 120; [ -f "$MARK" ] || { open_all; echo "jibo-firewall: not confirmed, reverted" > /dev/kmsg; } ) \
+            < /dev/null > /dev/null 2>&1 &
+        ;;
+    confirm) touch "$MARK"; chmod 755 "$0"; echo "Confirmed; firewall now applies at every boot." ;;
+    *)       echo "Usage: $0 {start|stop|status|try|confirm}" >&2; exit 1 ;;
+esac

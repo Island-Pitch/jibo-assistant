@@ -1,0 +1,8 @@
+{
+  "name": "jibo-agent",
+  "version": "0.1.0",
+  "description": "Jibo's half of the private assistant; talks to the brain over the SSH tunnel",
+  "main": "jibo-agent.js",
+  "jibo": { "main": "index.html" },
+  "license": "Apache-2.0"
+}

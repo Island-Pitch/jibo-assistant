@@ -1,0 +1,26 @@
+# The only link to Jibo: the box opens SSH to the robot and exposes the brain at 127.0.0.1:8020 on the robot.
+# Setup once: put the robot's IP in /etc/jibo-brain/tunnel.env as JIBO_IP=..., generate
+# /etc/jibo-brain/jibo_ed25519 (ssh-keygen -t ed25519), install its .pub on the robot with
+#   restrict,port-forwarding,permitlisten="127.0.0.1:8020" ssh-ed25519 AAAA... jibo-tunnel
+# and pin the robot's host key in /etc/jibo-brain/known_hosts (alias "jibo").
+[Unit]
+Description=SSH tunnel to Jibo
+After=network-online.target jibo-brain.service
+Requires=jibo-brain.service
+
+[Service]
+User=jibo
+EnvironmentFile=/etc/jibo-brain/tunnel.env
+ExecStart=/usr/bin/autossh -M 0 -N \
+  -o ServerAliveInterval=10 -o ServerAliveCountMax=3 -o ExitOnForwardFailure=yes \
+  -o HostKeyAlias=jibo -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/jibo-brain/known_hosts \
+  -o PasswordAuthentication=no -o IdentitiesOnly=yes \
+  -i /etc/jibo-brain/jibo_ed25519 \
+  -R 127.0.0.1:8020:127.0.0.1:8020 \
+  root@${JIBO_IP}
+Restart=always
+RestartSec=5
+Environment=AUTOSSH_GATETIME=0
+
+[Install]
+WantedBy=multi-user.target

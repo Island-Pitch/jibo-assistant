@@ -1,0 +1,7 @@
+#!/bin/sh
+# Unlock Jibo's encrypted folder (asks for the passphrase), mount it, start the brain and the tunnel to Jibo. Run after every reboot.
+set -e
+[ -e /dev/mapper/jibo ] || cryptsetup open /srv/jibo.luks jibo
+mountpoint -q /srv/jibo || mount /dev/mapper/jibo /srv/jibo
+systemctl start jibo-brain jibo-tunnel
+systemctl --no-pager --lines=0 status jibo-brain | head -3

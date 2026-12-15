@@ -1,0 +1,12 @@
+# community repos: fetch with tools/fetch.sh
+tools/*
+!tools/fetch.sh
+node_modules/
+*.db
+*.db-*
+.env
+*.env
+!*.env.example
+.DS_Store
+# private strings for scripts/check-private.sh, one per line
+.private-deny

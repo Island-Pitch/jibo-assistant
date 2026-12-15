@@ -1,0 +1,24 @@
+[Unit]
+Description=Jibo brain (local LLM assistant backend)
+After=network-online.target
+# Never write Jibo's memory to the plain disk: only start when the encrypted folder is unlocked
+ConditionPathIsMountPoint=/srv/jibo
+
+[Service]
+User=jibo
+WorkingDirectory=/opt/jibo-brain
+EnvironmentFile=/opt/jibo-brain/.env
+ExecStart=/usr/bin/node --disable-warning=ExperimentalWarning server.js
+Restart=always
+RestartSec=2
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/jibo
+# The brain can reach this box and nothing else. Model server in a container? Add its address here.
+IPAddressAllow=localhost
+IPAddressDeny=any
+
+[Install]
+WantedBy=multi-user.target

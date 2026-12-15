@@ -1,0 +1,20 @@
+{
+  "name": "jibo-brain",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "description": "Box-side brain for the jibo-agent skill (local models only).",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "sim": "node sim-robot.js",
+    "usage": "node --disable-warning=ExperimentalWarning usage.js",
+    "test": "node --disable-warning=ExperimentalWarning --test --test-timeout=20000 test/*.test.js"
+  },
+  "dependencies": {
+    "ws": "file:vendor/ws-8.23.2.tgz"
+  }
+}
