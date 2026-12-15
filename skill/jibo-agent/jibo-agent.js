@@ -206,7 +206,7 @@ function createAgent(jibo, opts) {
       }
     };
   }
-  var nap = holdMode('NAP');           // privacy: eye closed, head settled
+  var nap = holdMode('NAP');           // privacy: head settled. This alone leaves his eye open: see fallAsleep
   var talking = holdMode('SPEAKING');  // stay on the person's face; don't chase his own voice
   function finishTurn() {
     var followup = pendingEnd && pendingEnd.followup, ignored = pendingEnd && pendingEnd.ignored;
@@ -336,14 +336,30 @@ function createAgent(jibo, opts) {
   // ---------- instant reactions (on the robot, no box round trip) ----------
   // Real, silent animations from Jibo's animDB, played with audio muted so they never talk over speech or the mic.
   var REACT = { sleepy: 'Idle_Drifting_02', startle: 'scared_00', whoa: 'surprised_02', wake: 'surprised_00', thinking: 'Thinking_00', huh: 'Curious_01', interrupted: 'surprised_01', done: 'eye_happy_00' };
-  function react(name, withSound, next, speed) { // next: called if it played to the end
+  // Privacy mode: the stock falling-asleep clip with its yawn, then the closed, breathing eye on repeat until wakeUp.
+  function fallAsleep() {
+    nap(true);
+    react('relaxed-aware-to-sleep', true, breathe);
+  }
+  function breathe() { // something in his own software can end the loop early: start it again
+    if (nap()) react('Sleeping_Idle_01', false, function () { log('sleep loop ended'); setTimeout(breathe, 1000); }, undefined, 0);
+  }
+  function wakeUp() {
+    if (!nap()) return;
+    nap(false); stopReaction();
+    lastStop.then(resetScreen); // stopping the clip leaves his eye closed; this opens it in ~0.15 s
+  }
+  function react(name, withSound, next, speed, loops) { // next: called if it played to the end; loops 0 = repeat until stopped
+    if (nap() && !/sleep/i.test(name)) return; // nothing else may open his eye in privacy mode
     stopReaction(); hidePicture();
     var anim = safe(function () { return jibo.animDB.getAnimByName(name); });
     if (!anim) return log('no animation', name);
     if (speed && anim.meta) anim.meta.speed = [speed, speed]; // he only allows the speeds listed here
     var mine = {};
     reaction = mine;
-    whenScreenReady(function () { return anim.createFromConfig({ cache: jibo.loader.activeCache, speed: speed, mutes: { AUDIO: !withSound } }); })
+    var config = { cache: jibo.loader.activeCache, speed: speed || undefined, mutes: { AUDIO: !withSound } }; // speed 0 would freeze him
+    if (loops !== undefined) config.loops = loops;
+    whenScreenReady(function () { return anim.createFromConfig(config); })
       .then(function (pb) {
         if (!pb) return;
         if (reaction !== mine) return safe(function () { pb.stop(); });
@@ -541,7 +557,7 @@ function createAgent(jibo, opts) {
     }).then(function (text) {
       if (!privacy || hjToken !== token) return;
       sayLocal(text);
-      queue.push(function (done) { if (privacy) nap(true); done(); }); // then close his eye
+      queue.push(function (done) { if (privacy) fallAsleep(); done(); }); // then close his eye
       pump();
     });
   }
@@ -549,7 +565,7 @@ function createAgent(jibo, opts) {
     var token = hjToken;
     hjToken = null;
     if (token) Promise.resolve(safe(function () { return token.release(); })).then(null, function (e) { log('privacy: release failed', e && (e.message || e)); });
-    nap(false); privacy = false; remember(false); event('privacy_off'); led('off'); sayLocal("I'm back."); sendContext();
+    wakeUp(); privacy = false; remember(false); event('privacy_off'); led('off'); sayLocal("I'm back."); sendContext();
   }
 
   // ---------- reflexes & moods ----------

@@ -446,13 +446,24 @@ test('a follow-up is marked as one, and if it was the TV he goes back to idle wi
   assert.equal(happy(), before); assert.equal(spoken.length, said); assert.equal(agent._state().listening, false);
 });
 
-test('privacy mode closes his eye (NAP) and opens it again', async () => {
+test('privacy mode closes his eye, keeps it closed, and a head hold opens it again', async () => {
+  let opened = 0;
+  jibo.expression.dofs = { SCREEN: 'screen' };
+  jibo.expression.centerRobot = (o) => { if (o.dofs === 'screen') opened++; return Promise.resolve(); };
+  const from = played.length, since = () => played.slice(from).filter((n) => n !== 'surprised_00'); // the wake look
   await say('privacy mode');
   await until(() => agent._state().nap && modes.includes(3) && !agent._state().speaking && !modes.includes(5));
-  assert.deepEqual(modes, [3], 'still closed after he said so');
+  assert.deepEqual(modes, [3], 'still settled after he said so');
+  await until(() => since().includes('Sleeping_Idle_01'));
+  agent._react('surprised_01');
+  await sleep(20);
+  assert.deepEqual(since(), ['relaxed-aware-to-sleep', 'Sleeping_Idle_01'], 'nothing else may open his eye');
+  assert.equal(opened, 0);
   await hold(false);
-  await until(() => !modes.includes(3));
+  await until(() => !modes.includes(3) && opened === 1);
   assert.equal(agent._state().nap, false);
+  assert.ok(spoken.at(-1).includes("I'm back."));
+  delete jibo.expression.centerRobot; delete jibo.expression.dofs;
 });
 
 test('brain offline: sleepy look, dim amber ring, says so on wake; recovers on reconnect', async () => {
