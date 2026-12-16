@@ -359,13 +359,15 @@ function createAgent(jibo, opts) {
     reaction = mine;
     var config = { cache: jibo.loader.activeCache, speed: speed || undefined, mutes: { AUDIO: !withSound } }; // speed 0 would freeze him
     if (loops !== undefined) config.loops = loops;
-    whenScreenReady(function () { return anim.createFromConfig(config); })
+    var load = whenScreenReady(function () { return anim.createFromConfig(config); })
       .then(function (pb) {
-        if (!pb) return;
-        if (reaction !== mine) return safe(function () { pb.stop(); });
+        if (!pb) return null;
+        if (reaction !== mine) return Promise.resolve(safe(function () { return pb.stop(); })).catch(function () {}).then(function () { return null; });
         mine.pb = pb;
-        return pb.play();
-      })
+        return pb;
+      });
+    mine.load = load.catch(function () {});
+    load.then(function (pb) { if (pb) return pb.play(); })
       .catch(function (e) { log('reaction failed', name, e && e.message); })
       .then(function () { if (reaction === mine) { reaction = null; if (next) next(); } });
   }
@@ -379,6 +381,7 @@ function createAgent(jibo, opts) {
     var r = reaction;
     reaction = null;
     if (r && r.pb) lastStop = Promise.resolve(safe(function () { return r.pb.stop(); })).catch(function () {});
+    else if (r && r.load) lastStop = r.load;
     if (humPb) safe(function () { humPb.stop(); });
   }
 
@@ -950,6 +953,7 @@ function createAgent(jibo, opts) {
       if (m.target === 'speaker') { if (wakePos) look(wakePos); }
       else if (LOOK[m.target]) look(LOOK[m.target]);
     } else if (m.action === 'anim') {
+      if (privacy) return;
       stopReaction(); // the thinking animation would hold his eye while the performance needs it
       if (onBattery && /danc|jiboji|coin|dice|spin|body_/i.test((m.category || '') + (m.name || '') + (m.filter || ''))) {
         enqueue("I'd better not do that on my old battery. Plug me in and I will!");

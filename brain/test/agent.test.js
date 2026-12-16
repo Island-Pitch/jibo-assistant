@@ -455,15 +455,42 @@ test('privacy mode closes his eye, keeps it closed, and a head hold opens it aga
   await until(() => agent._state().nap && modes.includes(3) && !agent._state().speaking && !modes.includes(5));
   assert.deepEqual(modes, [3], 'still settled after he said so');
   await until(() => since().includes('Sleeping_Idle_01'));
+  const saidBefore = spoken.length;
   agent._react('surprised_01');
+  toRobot({ type: 'act', action: 'anim', category: 'dance' });
   await sleep(20);
   assert.deepEqual(since(), ['relaxed-aware-to-sleep', 'Sleeping_Idle_01'], 'nothing else may open his eye');
+  assert.equal(spoken.length, saidBefore, 'animation actions are ignored in privacy mode');
   assert.equal(opened, 0);
   await hold(false);
   await until(() => !modes.includes(3) && opened === 1);
   assert.equal(agent._state().nap, false);
   assert.ok(spoken.at(-1).includes("I'm back."));
   delete jibo.expression.centerRobot; delete jibo.expression.dofs;
+});
+
+test('waking from privacy while a sleep clip is still loading waits for its late stop before opening the eye', async () => {
+  const realGet = jibo.animDB.getAnimByName;
+  const order = [];
+  let finishLoad;
+  jibo.expression.dofs = { SCREEN: 'screen' };
+  jibo.expression.centerRobot = (o) => { if (o.dofs === 'screen') order.push('reset'); return Promise.resolve(); };
+  jibo.animDB.getAnimByName = (n) => n !== 'Sleeping_Idle_01' ? realGet(n) : {
+    createFromConfig: () => new Promise((r) => { finishLoad = () => r({ play() { return sleep(5); }, stop() { order.push('stop'); return Promise.resolve(); } }); }),
+  };
+  try {
+    await say('privacy mode');
+    await until(() => finishLoad);
+    await hold(false);
+    await sleep(20);
+    assert.deepEqual(order, [], 'screen is not reset before the loading clip stops');
+    finishLoad();
+    await until(() => order.length === 2);
+    assert.deepEqual(order, ['stop', 'reset']);
+  } finally {
+    jibo.animDB.getAnimByName = realGet;
+    delete jibo.expression.centerRobot; delete jibo.expression.dofs;
+  }
 });
 
 test('brain offline: sleepy look, dim amber ring, says so on wake; recovers on reconnect', async () => {
