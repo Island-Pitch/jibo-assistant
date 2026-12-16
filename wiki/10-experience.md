@@ -24,7 +24,7 @@ What it should **feel like** to live with Jibo. This is the page that turned a s
 | Timer | You can see it coming | Counts down on screen, returns for the last minute |
 | Reminder | Discreet | If anyone else is around he only says he has one for you |
 | The box is off | Sleepy, not dead | "My brain's napping." Timers and reactions still work |
-| Privacy | Unmistakable | Eye closed, dim red ring. A hand on his head for three seconds brings him back |
+| Privacy | Unmistakable | He says so, yawns and falls asleep: eye closed and slowly breathing, dim red ring. A hand on his head for three seconds wakes him. His "nap" setting alone left the eye open; it takes his original sleep animations |
 
 ## Things to know about an old robot
 - **The battery is old too.** He asks to be plugged back in, warns at 50 %, and won't dance on battery power. Check that it isn't swollen: a bulging back, or a head that doesn't sit flush. If it is, run him on mains only and take the battery out.
